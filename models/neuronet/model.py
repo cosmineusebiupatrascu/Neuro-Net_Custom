@@ -57,7 +57,7 @@ class NeuroNet(nn.Module):
         # Contrastive Learning
         o1, o2 = self.projectors(o1), self.projectors(o2)
         contrastive_loss, (labels, logits) = self.contrastive_loss(o1, o2)
-        print(contrastive_loss)
+        #print(contrastive_loss)
         return recon_loss, contrastive_loss, (labels, logits)
 
     def forward_latent(self, x: torch.Tensor):

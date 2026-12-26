@@ -25,6 +25,10 @@ share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+HMC_npz/
+HMC_npz_test/
+haaglanden-medisch-centrum-sleep-staging-database-1.1/
+ckpt/
 MANIFEST
 
 # PyInstaller

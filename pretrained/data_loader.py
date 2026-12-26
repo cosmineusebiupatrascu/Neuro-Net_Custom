@@ -1,10 +1,8 @@
-# -*- coding:utf-8 -*-
-import mne
-import torch
 import random
-import numpy as np
-from torch.utils.data import Dataset
 import warnings
+import numpy as np
+import torch
+from torch.utils.data import Dataset
 
 warnings.filterwarnings("ignore", category=np.VisibleDeprecationWarning)
 
@@ -15,34 +13,30 @@ random.seed(random_seed)
 
 
 class TorchDataset(Dataset):
-    def __init__(self, paths, sfreq, rfreq, scaler: bool = False):
+    def __init__(self, paths, sfreq=256, rfreq=100, scaler: bool = False):
         super().__init__()
-        self.x, self.y = self.get_data(paths, sfreq, rfreq, scaler)
-        self.x, self.y = torch.tensor(self.x, dtype=torch.float32), torch.tensor(self.y, dtype=torch.long)
+        self.sfreq = sfreq
+        self.rfreq = rfreq
+        self.x, self.y = self.get_data(paths, scaler)
+        self.x = torch.tensor(self.x, dtype=torch.float32)
+        self.y = torch.tensor(self.y, dtype=torch.long)
 
     @staticmethod
-    def get_data(paths, sfreq, rfreq, scaler_flag):
-        info = mne.create_info(sfreq=sfreq, ch_types='eeg', ch_names=['Fp1'])
-        scaler = mne.decoding.Scaler(info=info, scalings='median')
+    def get_data(paths, scaler_flag):
         total_x, total_y = [], []
         for path in paths:
             data = np.load(path)
-            x, y = data['x'], data['y']
-            x = np.expand_dims(x, axis=1)
+            x, y = data["x"].astype(np.float32), data["y"].astype(np.int64)
             if scaler_flag:
-                x = scaler.fit_transform(x)
-            x = mne.EpochsArray(x, info=info)
-            x = x.resample(rfreq)
-            x = x.get_data().squeeze()
+                mean = np.mean(x, axis=-1, keepdims=True)
+                std = np.std(x, axis=-1, keepdims=True) + 1e-8
+                x = (x - mean) / std
             total_x.append(x)
             total_y.append(y)
-        total_x, total_y = np.concatenate(total_x), np.concatenate(total_y)
-        return total_x, total_y
+        return np.concatenate(total_x, axis=0), np.concatenate(total_y, axis=0)
 
     def __len__(self):
         return len(self.y)
 
     def __getitem__(self, item):
-        x = torch.tensor(self.x[item])
-        y = torch.tensor(self.y[item])
-        return x, y
+        return self.x[item], self.y[item]

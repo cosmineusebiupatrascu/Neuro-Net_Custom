@@ -1,0 +1,41 @@
+dataset:
+  base_path: "HMC_npz"
+  k_splits: 5
+  n_fold: 0
+  val_ratio: 0.15
+  split_seed: 42
+  sfreq: 256
+  rfreq: 100
+  data_scaler: false
+
+train:
+  train_epochs: 50
+  train_warmup_epoch: 100
+  train_base_learning_rate: 1.0e-5
+  train_batch_size: 128
+  train_batch_accumulation: 8
+  alpha: 1.0
+  mask_ratio: 0.75
+  print_point: 20
+  ckpt_path: "ckpt/HMC"
+  model_name: "neuronet_hmc"
+  early_stopping: true
+  early_stopping_patience: 5
+  early_stopping_min_delta: 0.0005
+  resume: false
+  save_every_epochs: 1
+
+model:
+  second: 30
+  time_window: 3
+  time_step: 0.75
+  encoder_embed_dim: 512
+  encoder_heads: 8
+  encoder_depths: 4
+  decoder_embed_dim: 192
+  decoder_heads: 8
+  decoder_depths: 1
+  projection_hidden:
+    - 1024
+    - 512
+  temperature: 0.05

@@ -1,40 +1,52 @@
 # -*- coding:utf-8 -*-
 import os
+import re
 import numpy as np
 from sklearn.model_selection import KFold
-from scipy.signal import butter, lfilter
 
 
-def butter_bandpass_filter(signal, low_cut, high_cut, fs, order=5):
-    if low_cut == 0:
-        low_cut = 0.5
-    nyq = 0.5 * fs
-    low = low_cut / nyq
-    high = high_cut / nyq
-    b, a = butter(order, [low, high], btype='band')
-    y = lfilter(b, a, signal, axis=-1)
-    return y
+def get_npz_subjects(base_path):
+    """Mapeaza prefixul SNXXX la calea fisierului SNXXX.npz."""
+    pattern = re.compile(r'^(SN\d+)\.npz$', re.IGNORECASE)
+    subj_to_path = {}
+
+    for fname in sorted(os.listdir(base_path)):
+        full_path = os.path.join(base_path, fname)
+        if not os.path.isfile(full_path):
+            continue
+        match = pattern.match(fname)
+        if match:
+            subj_id = match.group(1).upper()
+            subj_to_path[subj_id] = full_path
+
+    return dict(sorted(subj_to_path.items()))
 
 
-def split_train_test_val_files(base_path, n_splits=5):
-    # Subject Variability
-    files = os.listdir(base_path)
-    files = np.array(files)
+def split_train_test_val_subjects(base_path, n_splits=5, val_ratio=0.15, seed=42):
+    groups = get_npz_subjects(base_path)
+    subjects = np.array(sorted(groups.keys()))
 
-    size = len(files)
     print('File Path => ' + base_path)
-    print('Total Subject Size => {}'.format(size))
-    kf = KFold(n_splits=n_splits)
+    print('Total Subject Size => {}'.format(len(subjects)))
 
-    temp = {}
-    for fold, (train_idx, test_idx) in enumerate(kf.split(files)):
-        train_size = len(train_idx)
-        val_point = int(train_size * 0.85)
-        train_idx, val_idx = train_idx[:val_point], train_idx[val_point:]
+    kf = KFold(n_splits=n_splits, shuffle=True, random_state=seed)
+    splits = {}
 
-        temp[fold] = {
-            'train_paths': list([os.path.join(base_path, f_name) for f_name in files[train_idx]]),
-            'ft_paths': list([os.path.join(base_path, f_name) for f_name in files[val_idx]]),
-            'eval_paths': list([os.path.join(base_path, f_name) for f_name in files[test_idx]])
+    for fold, (train_val_idx, test_idx) in enumerate(kf.split(subjects)):
+        val_size = max(1, int(round(len(train_val_idx) * val_ratio)))
+        val_idx = train_val_idx[:val_size]
+        train_idx = train_val_idx[val_size:]
+
+        splits[fold] = {
+            'train_subjects': subjects[train_idx].tolist(),
+            'ft_subjects': subjects[val_idx].tolist(),
+            'eval_subjects': subjects[test_idx].tolist(),
+            'train_paths': [groups[s] for s in subjects[train_idx]],
+            'ft_paths': [groups[s] for s in subjects[val_idx]],
+            'eval_paths': [groups[s] for s in subjects[test_idx]],
         }
-    return temp
+    return splits
+
+
+def split_train_test_val_files(base_path, n_splits=5, val_ratio=0.15, seed=42):
+    return split_train_test_val_subjects(base_path, n_splits=n_splits, val_ratio=val_ratio, seed=seed)
